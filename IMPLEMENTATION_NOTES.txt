@@ -1,11 +1,11 @@
-Approach: Built a standalone Calendar Event API with Python, FastAPI and SQLite. Pydantic validates requests (timezone-aware times, end after start, max 7 days, no unknown fields). All times are converted to UTC.
+Approach: I built a standalone Calendar Event API using Python, FastAPI and SQLite, with a small web page (Calendar planner) as its live demo.
 
-Conflict detection: Two events in the same calendar overlap when old.start < new.end and old.end > new.start, so back-to-back events are allowed. Check and insert run in one BEGIN IMMEDIATE transaction to prevent two simultaneous bookings.
+Validation: times must include a UTC offset and are stored in UTC, end must be after start, an event can last at most 7 days, and unknown fields are rejected.
 
-Features: create, list, get, update, delete and dry-run availability check; consistent error format (401/404/409/422); optional API key from an environment variable; Swagger UI at /docs.
+Conflict detection: two events in the same calendar overlap when old.start < new.end and old.end > new.start, so back-to-back events are allowed. The check and the save run in one BEGIN IMMEDIATE transaction, so two requests cannot take the same slot.
 
-Beyond the brief: a calendar page with a day timeline, and a next-free-slot suggestion (POST /events/suggest) offered when an event clashes.
+Key features: create, list, get, update and delete events; availability check; next-free-slot suggestion on a clash; day timeline that highlights the conflicting event; consistent errors (401, 404, 409, 422); optional API key read from an environment variable; Swagger docs at /docs.
 
-Testing: pytest covers success, overlap, boundary, timezone, invalid input, update/delete and API key cases.
+Tools and testing: Git, pytest (19 passing tests covering success, overlap, boundary, time zone, invalid input and API key cases). AI tools were used during development.
 
-Limitations: no recurring events or user accounts; SQLite data on a free host may reset on restart. AI tools were used to help build this, as the assignment permits.
+Limitations: no user accounts or recurring events; SQLite data on a free host can reset on restart.
