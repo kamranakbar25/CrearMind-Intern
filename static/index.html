@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calendar planner</title>
+<style>
+:root{--ink:#152a3a;--bg:#eef3f4;--card:#fff;--busy:#0f6e6e;--warn:#b3261e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",Verdana,sans-serif}
+main{max-width:900px;margin:auto;padding:24px 16px}h1{margin:0;font-size:2rem}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;background:var(--card);padding:16px;border-radius:8px}
+label{display:grid;gap:4px;font-size:.85rem}input,select,button{font:inherit;padding:8px;border:1px solid #9bb;border-radius:4px;min-width:0;width:100%}
+button{background:var(--ink);color:#fff;border:0;cursor:pointer;align-self:end}
+#msg{min-height:1.5em;margin:12px 0}#msg.bad{color:var(--warn)}#msg button{width:auto;margin-left:8px}
+#view{height:480px;overflow:auto;padding-top:8px}
+#day{position:relative;height:1152px;margin-left:52px;background:repeating-linear-gradient(var(--card) 0 47px,#d5e0e2 47px 48px)}
+.hr{position:absolute;left:-52px;font-size:.75rem}
+.ev{position:absolute;left:8px;right:8px;min-height:24px;overflow:hidden;background:var(--busy);color:#fff;border-radius:4px;padding:0 8px;font-size:.85rem;display:flex;justify-content:space-between;gap:8px;align-items:start}
+.ev button{align-self:start;width:auto;padding:0 4px;background:none;text-decoration:underline}.ev.clash{background:var(--warn)}
+a{color:var(--busy)}
+</style></head><body><main>
+<h1>Calendar planner</h1><p>Add events without time conflicts. <a href="/docs">API documentation</a></p>
+<form id="f">
+<label>Calendar<select id="room"><option value="work">Work calendar</option><option value="team">Team calendar</option></select></label>
+<label>Date<input type="date" id="date" required></label>
+<label>From<input type="time" id="from" value="10:00" required></label>
+<label>To<input type="time" id="to" value="11:00" required></label>
+<label>Title<input id="title" maxlength="100" value="Sprint planning" required></label>
+<button>Add event</button></form>
+<p id="msg" role="status"></p><div id="view"><div id="day"></div></div>
+</main><script>
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0'),hm=d=>pad(d.getHours())+':'+pad(d.getMinutes()),ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const api=(url,method='GET',body)=>fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+function say(text,bad){$('msg').textContent=text;$('msg').className=bad?'bad':''}
+async function draw(clash=[]){
+  const day=$('day'),a=new Date($('date').value+'T00:00'),b=new Date(a);b.setDate(b.getDate()+1);
+  const list=await(await api('/events?limit=500&calendar_id='+$('room').value)).json();
+  day.replaceChildren();
+  for(let h=0;h<24;h++){const s=document.createElement('span');s.className='hr';s.style.top=h*48+'px';s.textContent=pad(h)+':00';day.append(s)}
+  $('view').scrollTop=Math.max(0,(parseInt($('from').value)-2)*48);
+  for(const e of list){
+    const s=new Date(e.start),t=new Date(e.end);if(t<=a||s>=b)continue;
+    const el=document.createElement('div'),name=document.createElement('span'),x=document.createElement('button');
+    const top=Math.max(0,(s-a)/75000),bottom=Math.min(1152,(t-a)/75000);
+    el.className='ev'+(clash.includes(e.id)?' clash':'');el.style.top=top+'px';el.style.height=(bottom-top)+'px';
+    name.textContent=hm(s)+' to '+hm(t)+'  '+e.title;x.textContent='Delete';
+    x.onclick=async()=>{await api('/events/'+e.id,'DELETE');say('Event deleted');draw()};
+    el.append(name,x);day.append(el)
+  }
+}
+$('f').onsubmit=async ev=>{
+  ev.preventDefault();
+  const d=$('date').value,s=new Date(d+'T'+$('from').value),t=new Date(d+'T'+$('to').value);
+  if(!(t>s))return say('End time must be after start time.',true);
+  const body={calendar_id:$('room').value,title:$('title').value,start:s.toISOString(),end:t.toISOString()};
+  const r=await api('/events','POST',body),j=await r.json();
+  if(r.ok){say('Event added');return draw()}
+  if(r.status!==409)return say(j.error.message,true);
+  const free=await(await api('/events/suggest','POST',body)).json(),fs=new Date(free.start),fe=new Date(free.end);
+  say('That time clashes with the event marked in red. Next free: '+ymd(fs)+', '+hm(fs)+' to '+hm(fe)+'.',true);
+  const use=document.createElement('button');use.type='button';use.textContent='Use this time';
+  use.onclick=()=>{$('date').value=ymd(fs);$('from').value=hm(fs);$('to').value=hm(fe);$('f').requestSubmit()};
+  $('msg').append(use);draw(j.error.details.map(x=>x.id))
+};
+$('date').value=ymd(new Date());$('room').onchange=$('date').onchange=()=>{say('');draw()};
+draw().then(()=>scrollTo(0,0));
+</script></body></html>

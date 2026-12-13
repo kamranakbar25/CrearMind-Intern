@@ -1,0 +1,11 @@
+Approach: Built a standalone Calendar Event API with Python, FastAPI and SQLite. Pydantic validates requests (timezone-aware times, end after start, max 7 days, no unknown fields). All times are converted to UTC.
+
+Conflict detection: Two events in the same calendar overlap when old.start < new.end and old.end > new.start, so back-to-back events are allowed. Check and insert run in one BEGIN IMMEDIATE transaction to prevent two simultaneous bookings.
+
+Features: create, list, get, update, delete and dry-run availability check; consistent error format (401/404/409/422); optional API key from an environment variable; Swagger UI at /docs.
+
+Beyond the brief: a calendar page with a day timeline, and a next-free-slot suggestion (POST /events/suggest) offered when an event clashes.
+
+Testing: pytest covers success, overlap, boundary, timezone, invalid input, update/delete and API key cases.
+
+Limitations: no recurring events or user accounts; SQLite data on a free host may reset on restart. AI tools were used to help build this, as the assignment permits.
